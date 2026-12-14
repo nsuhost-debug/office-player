@@ -1,0 +1,29 @@
+{
+  "name": "office-player",
+  "version": "1.0.0",
+  "description": "Office Player",
+  "main": "main.js",
+  "author": "Office Player",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "lk.officeplayer.app",
+    "productName": "Office Player",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "preload.js", "index.html", "icon.png"],
+    "win": { "target": "nsis", "icon": "icon.png" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

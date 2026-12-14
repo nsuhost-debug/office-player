@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' file:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>Office Player</title>
+<style>
+:root{--bg:#0e1222;--card:#171c33;--line:#262d52;--accent:#5b8cff;--accent2:#22d3b6;--text:#e8ecff;--muted:#8a93b8}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+html,body{height:100%}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:radial-gradient(120% 80% at 50% 0%,#1b2250 0%,var(--bg) 60%);color:var(--text);display:flex;flex-direction:column;overflow:hidden}
+svg{width:24px;height:24px;fill:currentColor;display:block}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+header{display:flex;align-items:center;gap:10px;padding:14px 18px 6px}
+header .logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center}
+header .logo svg{width:18px;height:18px;fill:#fff}
+header h1{font-size:16px;font-weight:600;letter-spacing:.3px}
+main{flex:1;min-height:0;position:relative}
+.view{position:absolute;inset:0;padding:6px 20px 10px;display:none;flex-direction:column;overflow-y:auto}
+.view.active{display:flex}
+.view::-webkit-scrollbar{width:6px}
+.view::-webkit-scrollbar-thumb{background:var(--line);border-radius:6px}
+
+/* player */
+.cover{width:170px;height:170px;margin:12px auto 14px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;box-shadow:0 12px 40px rgba(91,140,255,.35);transition:transform .4s}
+.cover svg{width:70px;height:70px;fill:#fff;opacity:.95}
+.cover.playing{animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1);box-shadow:0 12px 40px rgba(91,140,255,.35)}50%{transform:scale(1.04);box-shadow:0 14px 50px rgba(34,211,182,.45)}}
+.badge{align-self:center;min-height:24px;margin-bottom:4px;padding:3px 12px;border-radius:20px;font-size:12px;background:rgba(34,211,182,.15);color:var(--accent2);visibility:hidden}
+.badge.show{visibility:visible}
+.title{text-align:center;font-size:18px;font-weight:600;line-height:1.3;max-height:48px;overflow:hidden;padding:0 6px}
+.sub{text-align:center;color:var(--muted);font-size:13px;margin:4px 0 16px}
+.seek{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+.seek span{min-width:38px;text-align:center}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:6px;border-radius:6px;outline:none;background:linear-gradient(90deg,var(--accent) var(--p,0%),#2a3158 var(--p,0%));cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(91,140,255,.35)}
+.controls{display:flex;align-items:center;justify-content:center;gap:18px;margin:18px 0 14px}
+.controls button{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:var(--text);transition:background .2s}
+.controls button:hover{background:var(--card)}
+.controls .big{width:64px;height:64px;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 8px 24px rgba(91,140,255,.4)}
+.controls .big:hover{background:linear-gradient(135deg,var(--accent),var(--accent2));filter:brightness(1.1)}
+.controls .big svg{width:30px;height:30px;fill:#fff}
+.controls .tog{color:var(--muted)}
+.controls .tog.on{color:var(--accent2)}
+.vol{display:flex;align-items:center;gap:10px;color:var(--muted);padding:0 6px}
+.vol svg{width:20px;height:20px}
+
+/* songs */
+.search{width:100%;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;outline:none;margin-bottom:10px;user-select:text}
+.search:focus{border-color:var(--accent)}
+.songlist{flex:1}
+.song{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:10px;cursor:pointer;font-size:14px}
+.song:hover{background:var(--card)}
+.song.cur{background:rgba(91,140,255,.18);color:var(--accent2)}
+.song .n{color:var(--muted);font-size:12px;min-width:26px;text-align:right}
+.song .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{color:var(--muted);text-align:center;margin-top:40px;font-size:14px;line-height:1.6}
+
+/* settings */
+.group{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.group h3{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:14px}
+.row:last-child{margin-bottom:0}
+.row .grow{flex:1;min-width:0}
+.path{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn{padding:7px 14px;border-radius:10px;background:#232a52;font-size:13px}
+.btn:hover{background:#2d3566}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+input[type=number],input[type=time]{background:#232a52;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:5px 8px;font:inherit;outline:none;color-scheme:dark}
+input[type=number]{width:62px}
+.switch{position:relative;width:40px;height:22px;flex:none}
+.switch input{display:none}
+.switch i{position:absolute;inset:0;background:#2a3158;border-radius:22px;transition:.2s}
+.switch i:before{content:'';position:absolute;width:16px;height:16px;left:3px;top:3px;border-radius:50%;background:#fff;transition:.2s}
+.switch input:checked+i{background:var(--accent2)}
+.switch input:checked+i:before{transform:translateX(18px)}
+.sched{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.sched .file{flex:1;min-width:0;text-align:left;padding:6px 10px;border-radius:8px;background:#232a52;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sched .del{color:#ff7a8a;font-size:18px;padding:0 4px}
+.hint{font-size:12px;color:var(--muted);line-height:1.5;margin-top:4px}
+
+nav{display:flex;border-top:1px solid var(--line);background:rgba(14,18,34,.9)}
+nav button{flex:1;padding:9px 0 8px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted)}
+nav button svg{width:22px;height:22px}
+nav button.active{color:var(--accent2)}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg></div>
+  <h1>Office Player</h1>
+</header>
+
+<main>
+  <!-- PLAYER -->
+  <section class="view active" id="v-player">
+    <div class="cover" id="cover"><svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg></div>
+    <div class="badge" id="badge"></div>
+    <div class="title" id="title">Nothing playing</div>
+    <div class="sub" id="sub">Music</div>
+    <div class="seek">
+      <span id="tcur">0:00</span>
+      <input type="range" id="seek" min="0" max="1000" value="0">
+      <span id="tdur">0:00</span>
+    </div>
+    <div class="controls">
+      <button class="tog" id="bShuffle" title="Shuffle"><svg viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></button>
+      <button id="bPrev" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12l8.5 6V6z"/></svg></button>
+      <button class="big" id="bPlay" title="Play / Pause"><svg id="iPlay" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+      <button id="bNext" title="Next"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+      <button style="visibility:hidden" tabindex="-1"><svg viewBox="0 0 24 24"></svg></button>
+    </div>
+    <div class="vol">
+      <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+      <input type="range" id="vol" min="0" max="100" value="80">
+    </div>
+  </section>
+
+  <!-- SONGS -->
+  <section class="view" id="v-songs">
+    <input class="search" id="search" placeholder="Search songs...">
+    <div class="songlist" id="songlist"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="view" id="v-settings">
+    <div class="group">
+      <h3>Music</h3>
+      <div class="row">
+        <div class="grow"><div>Songs folder</div><div class="path" id="musicPath">Not selected</div></div>
+        <button class="btn primary" id="pickMusic">Choose</button>
+      </div>
+      <div class="row">
+        <div class="grow">Start with Windows</div>
+        <label class="switch"><input type="checkbox" id="autoStart"><i></i></label>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>Hourly Ads</h3>
+      <div class="row">
+        <div class="grow">Play ads</div>
+        <label class="switch"><input type="checkbox" id="adsOn"><i></i></label>
+      </div>
+      <div class="row">
+        <div class="grow"><div>Ads folder</div><div class="path" id="adsPath">Not selected</div></div>
+        <button class="btn primary" id="pickAds">Choose</button>
+      </div>
+      <div class="row">
+        <div class="grow">Play at minute</div>
+        <input type="number" id="adMin" min="0" max="59" value="0">
+      </div>
+      <div class="row">
+        <div class="grow">Music volume during ad: <b id="duckLbl">20%</b></div>
+        <input type="range" id="adDuck" min="0" max="60" value="20" style="flex:none;width:110px">
+      </div>
+      <div class="hint">Every hour the music gets quieter, the ad plays, then the music comes back up. Ads rotate without repeating.</div>
+    </div>
+
+    <div class="group">
+      <h3>Scheduled Tracks</h3>
+      <div id="schedList"></div>
+      <button class="btn" id="addSched">+ Add scheduled track</button>
+      <div class="hint">At the set time the music fades out, the track plays, then normal songs continue.</div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button class="active" data-tab="player"><svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>Player</button>
+  <button data-tab="songs"><svg viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>Songs</button>
+  <button data-tab="settings"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.7 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.12.22.37.3.61.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.26.42.5.42h3.84c.24 0 .45-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.49 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>Settings</button>
+</nav>
+
+<script>
+(async function () {
+  const $ = (id) => document.getElementById(id);
+  const PLAY = '<path d="M8 5v14l11-7z"/>';
+  const PAUSE = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
+
+  const music = new Audio();
+  const overlay = new Audio();
+  music.preload = 'auto';
+
+  let S = (await api.getState()).settings;
+  let songs = [], order = [], qpos = -1, cur = -1;
+  let ads = [], adOrder = [], adPos = 0, lastAd = -1;
+  let masterVol = (S.volume ?? 80) / 100;
+  let duck = 1, duckTimer = null;
+  let interruptActive = false, pausedByUs = false, pending = [];
+  let intName = '', intLabel = '';
+  let errCount = 0, seeking = false, saveT = null;
+
+  // ---------- helpers ----------
+  const nameOf = (p) => (p || '').split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
+  const fmt = (s) => {
+    if (!isFinite(s)) return '0:00';
+    s = Math.floor(s);
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  };
+  const shuffleArr = (a) => {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const activeEl = () => (interruptActive ? overlay : music);
+  const save = () => {
+    clearTimeout(saveT);
+    saveT = setTimeout(() => api.saveSettings(S), 250);
+  };
+  const applyVol = () => {
+    music.volume = Math.max(0, Math.min(1, masterVol * duck));
+    overlay.volume = Math.max(0, Math.min(1, masterVol));
+  };
+
+  function fadeDuck(target, ms) {
+    return new Promise((res) => {
+      clearInterval(duckTimer);
+      const start = duck, t0 = performance.now();
+      duckTimer = setInterval(() => {
+        const p = Math.min(1, (performance.now() - t0) / ms);
+        duck = start + (target - start) * p;
+        applyVol();
+        if (p >= 1) { clearInterval(duckTimer); res(); }
+      }, 40);
+    });
+  }
+
+  // ---------- UI refresh ----------
+  function refresh() {
+    const playing = !activeEl().paused;
+    $('iPlay').innerHTML = playing ? PAUSE : PLAY;
+    $('cover').classList.toggle('playing', playing);
+    $('badge').classList.toggle('show', interruptActive);
+    $('badge').textContent = intLabel;
+    let title;
+    if (interruptActive) title = intName;
+    else title = cur >= 0 && songs[cur] ? nameOf(songs[cur]) : (S.musicFolder ? 'Nothing playing' : 'Choose your songs folder');
+    $('title').textContent = title;
+    $('sub').textContent = interruptActive ? intLabel : (songs.length ? songs.length + ' songs' + (S.shuffle ? ' · shuffle' : '') : 'No songs found');
+    $('bShuffle').classList.toggle('on', !!S.shuffle);
+    document.title = playing ? title + ' - Office Player' : 'Office Player';
+    api.setNowPlaying(title);
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: title, artist: 'Office Player' });
+    }
+    markCurrent();
+  }
+
+  setInterval(() => {
+    const el = activeEl();
+    const d = el.duration;
+    if (!seeking) {
+      const v = d ? (el.currentTime / d) * 1000 : 0;
+      $('seek').value = v;
+      $('seek').style.setProperty('--p', v / 10 + '%');
+    }
+    $('tcur').textContent = fmt(el.currentTime);
+    $('tdur').textContent = fmt(d);
+  }, 250);
+
+  // ---------- playlist ----------
+  async function loadSongs() {
+    const prevPath = cur >= 0 ? songs[cur] : null;
+    songs = S.musicFolder ? await api.scan(S.musicFolder) : [];
+    cur = prevPath ? songs.indexOf(prevPath) : -1;
+    renderSongs();
+  }
+
+  function buildOrder(last) {
+    const idx = songs.map((_, i) => i);
+    if (S.shuffle) {
+      shuffleArr(idx);
+      if (idx.length > 1 && idx[0] === last) {
+        const j = 1 + Math.floor(Math.random() * (idx.length - 1));
+        [idx[0], idx[j]] = [idx[j], idx[0]];
+      }
+    }
+    return idx;
+  }
+
+  function playIndex(i) {
+    cur = i;
+    music.src = api.toUrl(songs[i]);
+    music.play().catch(() => {});
+    refresh();
+  }
+
+  async function next() {
+    if (!songs.length) {
+      await loadSongs();
+      order = buildOrder(-1);
+      qpos = -1;
+      if (!songs.length) { refresh(); return; }
+    }
+    qpos++;
+    if (qpos >= order.length) {
+      // every song has been played: rescan the folder and start a fresh round
+      const lastPath = songs[cur];
+      await loadSongs();
+      if (!songs.length) { refresh(); return; }
+      order = buildOrder(songs.indexOf(lastPath));
+      qpos = 0;
+    }
+    playIndex(order[qpos]);
+  }
+
+  function prev() {
+    if (interruptActive) { overlay.currentTime = 0; return; }
+    if (music.currentTime > 3 || qpos <= 0) { music.currentTime = 0; return; }
+    qpos--;
+    playIndex(order[qpos]);
+  }
+
+  function skip() {
+    if (interruptActive) {
+      overlay.pause();
+      overlay.dispatchEvent(new Event('ended'));
+    } else {
+      next();
+    }
+  }
+
+  function toggle() {
+    const el = activeEl();
+    if (el.paused) {
+      if (!interruptActive && !el.getAttribute('src')) next();
+      else el.play().catch(() => {});
+    } else {
+      el.pause();
+    }
+  }
+
+  function pickSong(i) {
+    if (interruptActive) return;
+    const k = order.indexOf(i);
+    if (k >= 0) qpos = k;
+    else { order.splice(qpos + 1, 0, i); qpos++; }
+    playIndex(i);
+  }
+
+  music.addEventListener('ended', () => next());
+  music.addEventListener('playing', () => { errCount = 0; refresh(); });
+  music.addEventListener('play', refresh);
+  music.addEventListener('pause', refresh);
+  music.addEventListener('error', () => {
+    errCount++;
+    if (errCount <= songs.length) setTimeout(next, 300);
+  });
+  overlay.addEventListener('play', refresh);
+  overlay.addEventListener('pause', refresh);
+
+  // ---------- scheduled tracks and ads ----------
+  async function nextAd() {
+    if (!S.adsFolder) return null;
+    if (adPos >= adOrder.length) {
+      ads = await api.scan(S.adsFolder);
+      if (!ads.length) return null;
+      adOrder = shuffleArr(ads.map((_, i) => i));
+      if (adOrder.length > 1 && adOrder[0] === lastAd) {
+        const j = adOrder.length - 1;
+        [adOrder[0], adOrder[j]] = [adOrder[j], adOrder[0]];
+      }
+      adPos = 0;
+    }
+    lastAd = adOrder[adPos++];
+    return ads[lastAd];
+  }
+
+  async function runInterrupt(item) {
+    interruptActive = true;
+    const isSched = item.type === 'schedule';
+    let file = item.file;
+    if (!isSched) file = await nextAd();
+    if (!file) {
+      interruptActive = false;
+      if (pending.length) return runInterrupt(pending.shift());
+      refresh();
+      return;
+    }
+    intName = nameOf(file);
+    intLabel = isSched ? 'Scheduled · ' + item.label : 'Announcement';
+    refresh();
+
+    const wasPlaying = !music.paused;
+    const level = isSched ? 0 : Math.max(0, Math.min(1, (S.adDuck || 0) / 100));
+    if (wasPlaying) {
+      await fadeDuck(level, 1500);
+      if (level === 0) { pausedByUs = true; music.pause(); }
+    }
+
+    const finished = new Promise((res) => { overlay.onended = res; overlay.onerror = res; });
+    try {
+      overlay.src = api.toUrl(file);
+      applyVol();
+      await overlay.play();
+      await finished;
+    } catch (e) {}
+    overlay.onended = overlay.onerror = null;
+    overlay.pause();
+
+    interruptActive = false;
+    if (pending.length) return runInterrupt(pending.shift());
+    refresh();
+    if (pausedByUs) { pausedByUs = false; music.play().catch(() => {}); }
+    if (duck < 1) await fadeDuck(1, 2000);
+    refresh();
+  }
+
+  api.onTrigger((t) => {
+    if (t.type === 'ad' && pending.some((p) => p.type === 'ad')) return;
+    pending.push(t);
+    pending.sort((a, b) => (a.type === 'schedule' ? 0 : 1) - (b.type === 'schedule' ? 0 : 1));
+    if (!interruptActive) runInterrupt(pending.shift());
+  });
+
+  api.onCommand((c) => {
+    if (c === 'toggle') toggle();
+    else if (c === 'next') skip();
+    else if (c === 'prev') prev();
+  });
+
+  // ---------- player controls ----------
+  $('bPlay').onclick = toggle;
+  $('bNext').onclick = skip;
+  $('bPrev').onclick = prev;
+  $('bShuffle').onclick = () => {
+    S.shuffle = !S.shuffle;
+    if (cur >= 0) {
+      order = buildOrder(-1);
+      if (S.shuffle) {
+        order.splice(order.indexOf(cur), 1);
+        order.unshift(cur);
+        qpos = 0;
+      } else {
+        qpos = cur;
+      }
+    }
+    save();
+    refresh();
+  };
+
+  $('vol').value = Math.round(masterVol * 100);
+  $('vol').style.setProperty('--p', $('vol').value + '%');
+  $('vol').oninput = (e) => {
+    masterVol = e.target.value / 100;
+    e.target.style.setProperty('--p', e.target.value + '%');
+    S.volume = Number(e.target.value);
+    applyVol();
+    save();
+  };
+
+  const seekEl = $('seek');
+  seekEl.addEventListener('pointerdown', () => { seeking = true; });
+  window.addEventListener('pointerup', () => { seeking = false; });
+  seekEl.oninput = () => {
+    const el = activeEl();
+    if (el.duration) el.currentTime = (seekEl.value / 1000) * el.duration;
+    seekEl.style.setProperty('--p', seekEl.value / 10 + '%');
+  };
+
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.setActionHandler('play', () => activeEl().play().catch(() => {}));
+    navigator.mediaSession.setActionHandler('pause', () => activeEl().pause());
+    navigator.mediaSession.setActionHandler('nexttrack', skip);
+    navigator.mediaSession.setActionHandler('previoustrack', prev);
+  }
+
+  // ---------- tabs ----------
+  function showTab(name) {
+    document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'v-' + name));
+    document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+    if (name === 'songs') renderSongs();
+  }
+  document.querySelectorAll('nav button').forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
+
+  // ---------- songs view ----------
+  let rendered = [];
+  function renderSongs() {
+    const box = $('songlist');
+    if (!box) return;
+    const q = $('search').value.trim().toLowerCase();
+    box.innerHTML = '';
+    rendered = [];
+    if (!songs.length) {
+      box.innerHTML = '<div class="empty">No songs yet.<br>Choose your songs folder in Settings.</div>';
+      return;
+    }
+    let shown = 0;
+    songs.forEach((p, i) => {
+      if (q && !nameOf(p).toLowerCase().includes(q)) return;
+      if (shown >= 600) return;
+      shown++;
+      const d = document.createElement('div');
+      d.className = 'song' + (i === cur ? ' cur' : '');
+      d.innerHTML = '<span class="n">' + (i + 1) + '</span><span class="t"></span>';
+      d.querySelector('.t').textContent = nameOf(p);
+      d.onclick = () => pickSong(i);
+      d.dataset.i = i;
+      box.appendChild(d);
+      rendered.push(d);
+    });
+    if (!shown) box.innerHTML = '<div class="empty">No matches.</div>';
+  }
+  function markCurrent() {
+    rendered.forEach((d) => d.classList.toggle('cur', Number(d.dataset.i) === cur));
+  }
+  $('search').oninput = renderSongs;
+
+  // ---------- settings view ----------
+  function renderSettings() {
+    $('musicPath').textContent = S.musicFolder || 'Not selected';
+    $('adsPath').textContent = S.adsFolder || 'Not selected';
+    $('adsOn').checked = !!S.adsEnabled;
+    $('autoStart').checked = !!S.autoStart;
+    $('adMin').value = S.adMinute ?? 0;
+    $('adDuck').value = S.adDuck ?? 20;
+    $('adDuck').style.setProperty('--p', ($('adDuck').value / 60) * 100 + '%');
+    $('duckLbl').textContent = $('adDuck').value + '%';
+    renderSched();
+  }
+
+  function renderSched() {
+    const box = $('schedList');
+    box.innerHTML = '';
+    (S.schedules || []).forEach((s, i) => {
+      const row = document.createElement('div');
+      row.className = 'sched';
+      const time = document.createElement('input');
+      time.type = 'time';
+      time.value = s.time || '08:25';
+      time.onchange = () => { s.time = time.value; save(); };
+      const file = document.createElement('button');
+      file.className = 'file';
+      file.textContent = s.file ? nameOf(s.file) : 'Choose track...';
+      file.title = s.file || '';
+      file.onclick = async () => {
+        const p = await api.pickFile();
+        if (p) { s.file = p; file.textContent = nameOf(p); save(); }
+      };
+      const sw = document.createElement('label');
+      sw.className = 'switch';
+      sw.innerHTML = '<input type="checkbox"><i></i>';
+      const cb = sw.querySelector('input');
+      cb.checked = !!s.enabled;
+      cb.onchange = () => { s.enabled = cb.checked; save(); };
+      const del = document.createElement('button');
+      del.className = 'del';
+      del.textContent = '✕';
+      del.onclick = () => { S.schedules.splice(i, 1); save(); renderSched(); };
+      row.append(time, file, sw, del);
+      box.appendChild(row);
+    });
+  }
+
+  $('addSched').onclick = () => {
+    S.schedules = S.schedules || [];
+    S.schedules.push({ time: '09:00', file: '', enabled: true });
+    save();
+    renderSched();
+  };
+
+  $('pickMusic').onclick = async () => {
+    const p = await api.pickFolder();
+    if (!p) return;
+    S.musicFolder = p;
+    save();
+    renderSettings();
+    await loadSongs();
+    order = buildOrder(-1);
+    qpos = -1;
+    if (!interruptActive) next();
+  };
+  $('pickAds').onclick = async () => {
+    const p = await api.pickFolder();
+    if (!p) return;
+    S.adsFolder = p;
+    adOrder = [];
+    adPos = 0;
+    save();
+    renderSettings();
+  };
+  $('adsOn').onchange = (e) => { S.adsEnabled = e.target.checked; save(); };
+  $('autoStart').onchange = (e) => { S.autoStart = e.target.checked; save(); };
+  $('adMin').onchange = (e) => {
+    S.adMinute = Math.max(0, Math.min(59, Number(e.target.value) || 0));
+    e.target.value = S.adMinute;
+    save();
+  };
+  $('adDuck').oninput = (e) => {
+    S.adDuck = Number(e.target.value);
+    $('duckLbl').textContent = S.adDuck + '%';
+    e.target.style.setProperty('--p', (S.adDuck / 60) * 100 + '%');
+    save();
+  };
+
+  // ---------- start ----------
+  applyVol();
+  renderSettings();
+  async function start() {
+    await loadSongs();
+    order = buildOrder(-1);
+    qpos = -1;
+    if (songs.length) next();
+    else {
+      refresh();
+      if (!S.musicFolder) showTab('settings');
+    }
+  }
+  await start();
+
+  // if the music drive was not ready at boot, keep trying
+  setInterval(() => {
+    if (!songs.length && S.musicFolder && !interruptActive) start();
+  }, 10000);
+})();
+</script>
+</body>
+</html>
